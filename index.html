@@ -1,0 +1,74 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Field service bookings (practice prototype)</title>
+<style>
+:root{--bg:#e9eef2;--card:#fff;--ink:#14283c;--soft:#5b6b7a;--line:#cdd7df;--go:#d9520b}
+*{box-sizing:border-box}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.5 "Trebuchet MS",system-ui,sans-serif}
+main{max-width:420px;margin:auto;min-height:100vh;padding:16px}
+h1{font-size:1.5rem;margin:8px 0}h2{font-size:1.05rem;margin:20px 0 6px;border-bottom:3px solid var(--ink)}
+small{color:var(--soft)}
+select,button{font:inherit;width:100%;padding:11px;margin-top:8px;border-radius:6px;border:1px solid var(--line);background:var(--card);color:var(--ink)}
+button{cursor:pointer}button:focus-visible,select:focus-visible{outline:3px solid var(--go)}
+.row{display:flex;justify-content:space-between;align-items:center;gap:8px;text-align:left}
+.go{background:var(--go);border-color:var(--go);color:#fff;font-weight:bold}
+.tag{border:1px solid currentColor;border-radius:99px;padding:0 10px;font-size:.85rem}
+dl{background:var(--card);border-radius:6px;padding:4px 14px}
+dt{color:var(--soft);font-size:.85rem;margin-top:10px}dd{margin:0 0 10px;font-weight:bold}
+</style></head><body><main id="app"></main>
+<script src="data.js"></script><script src="logic.js"></script>
+<script>
+const app = document.getElementById("app");
+const mode = new URLSearchParams(location.search).get("test");
+// Synthetic test inputs: ?test=empty and ?test=missing
+let data = BOOKINGS.map(b => ({ ...b }));
+if (mode === "empty") data = [];
+if (mode === "missing") data[0].technician = "";
+let filter = "all";
+const el = (tag, props = {}, ...kids) => { const e = Object.assign(document.createElement(tag), props); e.append(...kids); return e; };
+const show = (...kids) => { app.replaceChildren(...kids); scrollTo(0, 0); };
+const val = v => v || "Missing";
+const button = (text, onclick, cls = "") => el("button", { textContent: text, onclick, className: cls });
+
+function list() {
+  const pick = el("select", { ariaLabel: "Filter by status", onchange: e => { filter = e.target.value; list(); } });
+  ["all", "pending", "open", "closed", "cancelled"].forEach(s => pick.append(el("option", { value: s, textContent: s === "all" ? "All statuses" : s })));
+  pick.value = filter;
+  const rows = data.filter(b => filter === "all" || b.status === filter);
+  const groups = [...new Set(rows.map(b => val(b.slot)))].sort().flatMap(slot => [
+    el("h2", { textContent: slot }),
+    ...rows.filter(b => val(b.slot) === slot).map(b => el("button", { className: "row", onclick: () => detail(b.booking_id) },
+      el("span", {}, el("b", { textContent: val(b.service) }), el("br"), el("small", { textContent: b.booking_id + ", " + val(b.technician) })),
+      el("span", { className: "tag", textContent: val(b.status) })))
+  ]);
+  show(el("h1", { textContent: "Bookings" }), el("small", { textContent: "Practice data. " + rows.length + " shown." }), pick,
+    ...(groups.length ? groups : [el("p", { textContent: data.length ? "No bookings with this status. Choose another one." : "No bookings to show. The input is empty." })]));
+}
+
+function detail(id) {
+  const b = data.find(x => x.booking_id === id);
+  const info = el("dl");
+  FIELDS.forEach(f => info.append(el("dt", { textContent: f }), el("dd", { textContent: val(b[f]) })));
+  const acts = actions(b);
+  const why = missing(b).length ? "Actions are off because this is missing: " + missing(b).join(", ") + "."
+    : "No changes allowed for a " + b.status + " booking.";
+  show(button("Back to bookings", list), el("h1", { textContent: "Booking detail" }), info,
+    ...(acts.length ? acts.map(a => button(a.label, () => confirmScreen(b, a), "go")) : [el("p", { textContent: why })]));
+}
+
+function confirmScreen(b, a) {
+  show(el("h1", { textContent: a.label + "?" }),
+    el("p", { textContent: b.booking_id + ", " + b.service + " at " + b.slot + " will change from " + b.status + " to " + a.to + "." }),
+    button("Yes, " + a.label.toLowerCase(), () => done(b, a), "go"), button("Go back", () => detail(b.booking_id)));
+}
+
+function done(b, a) {
+  const r = change(b, a.to);
+  if (r.ok) data = data.map(x => x.booking_id === b.booking_id ? r.booking : x);
+  show(el("h1", { textContent: r.ok ? "Booking " + (a.to === "open" ? "confirmed" : "cancelled") : "Change not allowed" }),
+    el("p", { textContent: b.booking_id + " is now " + r.booking.status + ". This prototype does not save changes." }),
+    button("Back to bookings", list, "go"));
+}
+list();
+</script></body></html>

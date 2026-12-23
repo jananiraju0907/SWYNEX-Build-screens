@@ -1,0 +1,7 @@
+test_id,test_case,expected,observed,pass_fail,evidence
+T01,Normal input: list shows all bookings,24,24,PASS,output/1-list.png
+T02,Empty input,"empty message, 0 rows","empty message, 0 rows",PASS,output/5-empty.png
+T03,Constraint violation: cancel a closed booking,0 cancel buttons,0 cancel buttons,PASS,output/7-closed.png
+T04,Cancel a pending booking,BOOKING-0001 is now cancelled,BOOKING-0001 is now cancelled,PASS,output/4-result.png
+T05,Missing technician (synthetic),"shows Missing, 0 action buttons","shows Missing, 0 action buttons",PASS,output/6-missing.png
+T06,Rule rejects closed to cancelled,rejected,rejected,PASS,output/test.py
